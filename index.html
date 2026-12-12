@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Colecciones</title>
+<meta name="theme-color" content="#512DA8">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Colecciones">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login" style="display:none">
+  <img src="icons/icon-192.png" alt="" class="lico">
+  <h1>Colecciones</h1>
+  <p id="lhelp"></p>
+  <button id="lbtn" class="btn big"></button>
+  <p id="lmsg" class="lmsg"></p>
+</div>
+
+<div id="app">
+  <header id="top">
+    <div class="trow">
+      <img id="logo" alt="" style="visibility:hidden">
+      <div id="title">Colecciones</div>
+      <button id="mbtn" class="ibtn" aria-label="Menu">&#9776;</button>
+    </div>
+    <div class="srow">
+      <select id="colsel" class="sel" aria-label="Collection"></select>
+      <div id="tabs" class="tabs"></div>
+    </div>
+  </header>
+  <div class="tools">
+    <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Buscar…">
+    <button id="fbtn" class="fbtn" aria-label="Filtros"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg><span id="fbadge" class="badge" style="display:none">0</span></button>
+  </div>
+  <div id="status" class="status"></div>
+  <div id="banner" class="banner"></div>
+  <main id="list" class="list"></main>
+</div>
+
+<section id="detail" class="sheet">
+  <div class="shead">
+    <button id="dprev" class="ibtn" aria-label="‹">&#8249;</button>
+    <span id="dcount" class="dcount"></span>
+    <button id="dnext" class="ibtn" aria-label="›">&#8250;</button>
+    <span class="grow"></span>
+    <button id="dclose" class="ibtn" aria-label="×">&#10005;</button>
+  </div>
+  <div id="dbody" class="sbody"></div>
+</section>
+
+<section id="filters" class="sheet">
+  <div class="shead">
+    <button id="fclear" class="textbtn"></button>
+    <span class="grow"></span>
+    <button id="fdone" class="ibtn" aria-label="×">&#10005;</button>
+  </div>
+  <div id="fbody" class="sbody"></div>
+  <div class="sfoot"><button id="fshow" class="btn big"></button></div>
+</section>
+
+<div id="scrim" class="scrim"></div>
+<div id="menu" class="menu"></div>
+
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
