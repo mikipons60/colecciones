@@ -34,7 +34,7 @@
       search: 'Buscar…', filters: 'Filtros', clear: 'Limpiar filtros', show: 'Ver {n} resultados', results: '{n} de {m}',
       sort: 'Ordenar', sortExcel: 'Orden del Excel', sortAZ: 'A–Z', sortZA: 'Z–A', sortNew: 'Últimos añadidos primero',
       dupOnly: 'Solo duplicados', refresh: 'Actualizar', updated: 'Actualizado', offline: 'Sin conexión: se muestran los últimos datos guardados',
-      discs: '{n} de {m} discos · {s} canciones', tracks: 'canciones', cdn: 'Disco {n}', noCover: 'Sin carátula',
+      various: 'Varios', discs: '{n} de {m} discos · {s} canciones', tracks: 'canciones', cdn: 'Disco {n}', noCover: 'Sin carátula',
       loading: 'Cargando…', theme: 'Tema', themeAuto: 'Automático', themeLight: 'Claro', themeDark: 'Oscuro', lang: 'Idioma', logout: 'Cerrar sesión',
       close: 'Cerrar', openLink: 'Abrir enlace', openFA: 'Abrir en Filmaffinity', noPoster: 'Sin cartel', dup: 'duplicado', empty: 'No hay resultados',
       sd: '(sin dato)', st: '(sin etiquetas)', errFile: 'No se pudo cargar el Excel', errIndex: 'No encuentro el archivo de colecciones en tu OneDrive: ', errNotFound: 'No encuentro este archivo en tu OneDrive: ', menu: 'Menú',
@@ -46,7 +46,7 @@
       search: 'Cerca…', filters: 'Filtres', clear: 'Neteja filtres', show: 'Veure {n} resultats', results: '{n} de {m}',
       sort: 'Ordena', sortExcel: "Ordre de l'Excel", sortAZ: 'A–Z', sortZA: 'Z–A', sortNew: 'Últims afegits primer',
       dupOnly: 'Només duplicats', refresh: 'Actualitza', updated: 'Actualitzat', offline: 'Sense connexió: es mostren les últimes dades desades',
-      discs: '{n} de {m} discos · {s} cançons', tracks: 'cançons', cdn: 'Disc {n}', noCover: 'Sense caràtula',
+      various: 'Varis', discs: '{n} de {m} discos · {s} cançons', tracks: 'cançons', cdn: 'Disc {n}', noCover: 'Sense caràtula',
       loading: 'Carregant…', theme: 'Tema', themeAuto: 'Automàtic', themeLight: 'Clar', themeDark: 'Fosc', lang: 'Idioma', logout: 'Tanca la sessió',
       close: 'Tanca', openLink: 'Obre l\'enllaç', openFA: 'Obre a Filmaffinity', noPoster: 'Sense cartell', dup: 'duplicat', empty: 'No hi ha resultats',
       sd: '(sense dada)', st: '(sense etiquetes)', errFile: "No s'ha pogut carregar l'Excel", errIndex: "No trobo l'arxiu de col·leccions al teu OneDrive: ", errNotFound: "No trobo aquest arxiu al teu OneDrive: ", menu: 'Menú',
@@ -422,13 +422,14 @@
     parts.push(d.songs.length + ' ' + t('tracks'));
     return parts.join(' · ');
   }
+  function discArtist(d) { return d.multi ? t('various') : (d.artista || '—'); }
   function discCard(d, i) {
     var th = el('div', { class: 'thumb sq' });
     var url = thumbUrl(d.cover, false);
     if (url) th.appendChild(el('img', { src: url, loading: 'lazy', alt: '' }));
     var body = el('div', { class: 'cbody' }, [
       el('div', { class: 'ctitle', text: d.disco || '—' }),
-      el('div', { class: 'cartist', text: d.artista || '—' }),
+      el('div', { class: 'cartist', text: discArtist(d) }),
       el('div', { class: 'cmeta', text: discMeta(d) })
     ]);
     return el('div', { class: 'card', onclick: function () { openDetail(i); } }, [th, body]);
@@ -443,7 +444,7 @@
     if (big) ph.appendChild(el('img', { src: big, alt: '' })); else ph.appendChild(el('div', { class: 'noposter sqn', text: t('noCover') }));
     box.appendChild(ph);
     box.appendChild(el('h2', { class: 'dtitle', text: d.disco || '—' }));
-    box.appendChild(el('div', { class: 'dartist', text: d.artista || '—' }));
+    box.appendChild(el('div', { class: 'dartist', text: discArtist(d) }));
     box.appendChild(el('div', { class: 'cmeta dmeta', text: discMeta(d) }));
     var cds = {}; d.songs.forEach(function (r) { cds[Core.colIdx(m, dc.cd) >= 0 ? (r.t[ic] || '1') : '1'] = 1; });
     var multi = Object.keys(cds).length > 1, lastCd = null;
@@ -456,7 +457,7 @@
       var tg = ie >= 0 ? r.t[ie] : '';
       var main = el('div', { class: 'smain' }, [
         el('div', { class: 'stitle', text: r.t[ti] || '—' }),
-        (star || tg) ? el('div', { class: 'ssub' }, [star ? el('span', { class: 'star', text: star }) : null, tg ? el('span', { text: (star ? '  ' : '') + Core.splitTags(tg).join(', ') }) : null]) : null
+        (star || tg || d.multi) ? el('div', { class: 'ssub' }, [d.multi ? el('span', { text: (r.t[Core.colIdx(m, dc.artista)] || '') + (star || tg ? '  ' : '') }) : null, star ? el('span', { class: 'star', text: star }) : null, tg ? el('span', { text: (star ? '  ' : '') + Core.splitTags(tg).join(', ') }) : null]) : null
       ]);
       wrap.appendChild(el('div', { class: 'song' + (filtering && d.hit.has(r) ? ' hit' : '') }, [
         el('div', { class: 'snum', text: ip >= 0 ? (r.t[ip] || '') : '' }), main, el('div', { class: 'sdur', text: idu >= 0 ? (r.t[idu] || '') : '' })

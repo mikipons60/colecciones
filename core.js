@@ -368,7 +368,7 @@
     if (!d) return null;
     return {
       artista: d.artista || 'Artista', disco: d.disco || 'Disco', cd: d.cd || 'Nº disco', pista: d.pista || 'Pista',
-      duracion: d.duracion || 'Duración', genero: d.genero || 'Género', ano: d.ano || 'Año', valoracion: d.valoracion || 'Valoración'
+      duracion: d.duracion || 'Duración', grupo: d.grupo || 'Grupo', genero: d.genero || 'Género', ano: d.ano || 'Año', valoracion: d.valoracion || 'Valoración'
     };
   }
   function colIdx(model, name) {
@@ -378,8 +378,8 @@
   }
   function cellOf(row, i) { return i >= 0 ? (row.t[i] || '') : ''; }
   function discKeyFn(model, dc) {
-    var ia = colIdx(model, dc.artista), id = colIdx(model, dc.disco);
-    return function (row) { return norm(cellOf(row, ia)) + '|' + norm(cellOf(row, id)); };
+    var ia = colIdx(model, dc.artista), id = colIdx(model, dc.disco), ig = colIdx(model, dc.grupo);
+    return function (row) { var g = cellOf(row, ig); return g ? 'g:' + g : norm(cellOf(row, ia)) + '|' + norm(cellOf(row, id)); };
   }
   function numOf(s) { var m = /^\s*(\d+)/.exec(s || ''); return m ? parseInt(m[1], 10) : 0; }
   function buildDiscs(model, matched, dc, how) {
@@ -391,8 +391,9 @@
     var map = {}, order = [];
     model.rows.forEach(function (r) {
       var k = kf(r), d = map[k];
-      if (!d) { d = map[k] = { key: k, artista: cellOf(r, ia), disco: cellOf(r, id), songs: [], hit: new Set(), cover: '', ano: '', generos: [], first: r.n, last: r.n }; order.push(d); }
+      if (!d) { d = map[k] = { key: k, artista: cellOf(r, ia), disco: cellOf(r, id), songs: [], hit: new Set(), cover: '', ano: '', generos: [], artistas: [], first: r.n, last: r.n }; order.push(d); }
       d.songs.push(r);
+      var an = norm(cellOf(r, ia)); if (an && d.artistas.indexOf(an) < 0) d.artistas.push(an);
       if (hit.has(r)) d.hit.add(r);
       if (!d.cover && ii >= 0) d.cover = cellOf(r, ii);
       if (!d.ano) { var y = numOf(cellOf(r, iy)); if (y) d.ano = String(y); }
@@ -400,6 +401,7 @@
       if (r.n > d.last) d.last = r.n;
     });
     var out = order.filter(function (d) { return d.hit.size > 0; });
+    out.forEach(function (d) { d.multi = d.artistas.length > 1; });
     out.forEach(function (d) {
       d.songs.sort(function (a, b) {
         return (numOf(cellOf(a, ic)) || 1) - (numOf(cellOf(b, ic)) || 1) || numOf(cellOf(a, ip)) - numOf(cellOf(b, ip)) || a.n - b.n;
