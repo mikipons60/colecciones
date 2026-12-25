@@ -373,16 +373,19 @@
         meta.push(Core.displayValue(m, row, col));
       }
     });
-    var url = posterUrl(m, row, false);
-    var th = el('div', { class: 'thumb' });
-    if (url) th.appendChild(el('img', { src: url, loading: 'lazy', alt: '' }));
+    var th = null;
+    if (m.imgCol) {
+      var url = posterUrl(m, row, false);
+      th = el('div', { class: 'thumb' });
+      if (url) th.appendChild(el('img', { src: url, loading: 'lazy', alt: '' }));
+    }
     var body = el('div', { class: 'cbody' }, [
       el('div', { class: 'ctitle' }, [row.t[ti] || '—', row.dup ? el('span', { class: 'dupb', text: t('dup') }) : null]),
       chips.childNodes.length ? chips : null,
       meta.length ? el('div', { class: 'cmeta', text: meta.join(' · ') }) : null,
       tags
     ]);
-    return el('div', { class: 'card', onclick: function () { openDetail(i); } }, [th, body]);
+    return el('div', { class: 'card', onclick: function () { openDetail(i); } }, th ? [th, body] : [body]);
   }
 
   // ------------------------------------------------------------------ ficha
