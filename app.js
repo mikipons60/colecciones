@@ -157,7 +157,7 @@
     return { buf: await r.arrayBuffer(), meta: m };
   }
   async function listThumbs(folder) {
-    var map = {}, url = G + '/me/drive/root:/' + encPath(folder) + ':/children?$top=200&$select=name,id&$expand=thumbnails';
+    var map = {}, url = G + '/me/drive/root:/' + encPath(folder) + ':/children?$top=200&$select=name,id&$expand=thumbnails($select=medium,large)';
     while (url) {
       var r = await gfetch(url);
       if (!r.ok) break;
@@ -280,7 +280,10 @@
     var f = imgFolder();
     if (!f || S.thumbs[f] !== undefined) return;
     S.thumbs[f] = {};
-    try { S.thumbs[f] = await listThumbs(f); render(true); } catch (e) { }
+    var ck = 'thumbs:' + f, c = await kvGet(ck), fresh = false;
+    if (c && c.map) { S.thumbs[f] = c.map; fresh = (Date.now() - c.t) < 40 * 60000; render(true); }
+    if (fresh) return;
+    try { var map = await listThumbs(f); S.thumbs[f] = map; kvSet(ck, { t: Date.now(), map: map }); if (!c) render(true); else updateImgs(); } catch (e) { }
   }
   async function loadLogo() {
     var sh = S.sheet;
@@ -350,6 +353,8 @@
     var b = $('#fbadge'); b.textContent = n; b.style.display = n ? '' : 'none';
   }
 
+  var renderTok = 0;
+  function updateImgs() { render(true); }
   function render(keepScroll) {
     if (!S.wb || !S.sheet) return;
     var m = model(), colors = S.colors[S.sheet.name] || {};
@@ -366,10 +371,19 @@
     list.innerHTML = '';
     if (!S.rows.length) { list.appendChild(el('div', { class: 'empty', text: t('empty') })); return; }
     var frag = document.createDocumentFragment();
-    if (dm) S.discs.forEach(function (d, i) { frag.appendChild(discCard(d, i)); });
-    else S.rows.forEach(function (row, i) { frag.appendChild(card(m, row, i, colors)); });
+    var items = dm ? S.discs : S.rows, tok = ++renderTok, FIRST = 40, CH = 120;
+    var mk = function (i) { return dm ? discCard(items[i], i) : card(m, items[i], i, colors); };
+    for (var i0 = 0; i0 < Math.min(FIRST, items.length); i0++) frag.appendChild(mk(i0));
     list.appendChild(frag);
     if (keepScroll) list.scrollTop = y;
+    var next = FIRST;
+    (function more() {
+      if (tok !== renderTok || next >= items.length) return;
+      var f2 = document.createDocumentFragment(), end = Math.min(next + CH, items.length);
+      for (; next < end; next++) f2.appendChild(mk(next));
+      list.appendChild(f2);
+      setTimeout(more, 0);
+    })();
   }
   function card(m, row, i, colors) {
     var ti = m.cols.indexOf(m.titleCol);
