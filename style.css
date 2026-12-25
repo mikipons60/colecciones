@@ -88,3 +88,21 @@ html[data-theme=dark] .banner.err{background:#4a2326;color:#ffd5d5}
 #login .btn{max-width:340px;background:#fff;color:var(--title)}
 .lico{width:96px;height:96px;border-radius:22px}
 .lmsg{color:#ffd6d6;min-height:1.4em}
+
+.thumb.sq{width:80px;height:80px}
+.cartist{font-size:15px;color:var(--title);font-weight:600;margin-bottom:2px;word-break:break-word}
+html[data-theme=dark] .cartist{color:#cdbdf2}
+.poster.sq img{width:min(78vw,340px);height:auto;max-height:none;aspect-ratio:1/1;object-fit:cover}
+.noposter.sqn{width:min(60vw,240px);aspect-ratio:1/1;max-height:none}
+.dartist{text-align:center;font-size:17px;font-weight:600;color:var(--title);margin:-4px 0 2px}
+html[data-theme=dark] .dartist{color:#cdbdf2}
+.dmeta{text-align:center;margin-bottom:8px}
+.songs{margin-top:8px}
+.song{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border)}
+.song.hit{background:var(--tag);border-radius:8px}
+.snum{flex:none;width:28px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.smain{flex:1;min-width:0}
+.stitle{word-break:break-word}
+.ssub{font-size:12px;color:var(--muted);margin-top:2px}
+.star{color:#E6A700;letter-spacing:1px}
+.sdur{flex:none;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}

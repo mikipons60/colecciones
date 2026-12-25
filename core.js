@@ -314,9 +314,15 @@
     }
     return [t.trim() === '' ? SD : t.trim()];
   }
-  function optionList(model, col) {
-    var counts = {};
-    model.rows.forEach(function (r) { rowKeys(model, r, col).forEach(function (k) { counts[k] = (counts[k] || 0) + 1; }); });
+  function optionList(model, col, groupFn) {
+    var counts = {}, seen = {};
+    model.rows.forEach(function (r) {
+      var g = groupFn ? groupFn(r) : null;
+      rowKeys(model, r, col).forEach(function (k) {
+        if (g !== null) { var sk = k + '\u0001' + g; if (seen[sk]) return; seen[sk] = 1; }
+        counts[k] = (counts[k] || 0) + 1;
+      });
+    });
     var keys = Object.keys(counts);
     var special = [SD, ST];
     var normal = keys.filter(function (k) { return special.indexOf(k) < 0; });
@@ -353,6 +359,57 @@
     else if (how === 'za') a.sort(function (x, y) { return (y.t[ti] || '').toLowerCase().localeCompare((x.t[ti] || '').toLowerCase()); });
     else if (how === 'new') a.sort(function (x, y) { return y.n - x.n; });
     return a;
+  }
+
+
+  // ------------------------------------------------------------ modo discos (musica): una fila = una cancion, se agrupan por disco
+  function discCfg(cfgSheet) {
+    var d = cfgSheet && cfgSheet.discos;
+    if (!d) return null;
+    return {
+      artista: d.artista || 'Artista', disco: d.disco || 'Disco', cd: d.cd || 'Nº disco', pista: d.pista || 'Pista',
+      duracion: d.duracion || 'Duración', genero: d.genero || 'Género', ano: d.ano || 'Año', valoracion: d.valoracion || 'Valoración'
+    };
+  }
+  function colIdx(model, name) {
+    var k = norm(name);
+    for (var i = 0; i < model.cols.length; i++) if (norm(model.cols[i].nombre) === k) return i;
+    return -1;
+  }
+  function cellOf(row, i) { return i >= 0 ? (row.t[i] || '') : ''; }
+  function discKeyFn(model, dc) {
+    var ia = colIdx(model, dc.artista), id = colIdx(model, dc.disco);
+    return function (row) { return norm(cellOf(row, ia)) + '|' + norm(cellOf(row, id)); };
+  }
+  function numOf(s) { var m = /^\s*(\d+)/.exec(s || ''); return m ? parseInt(m[1], 10) : 0; }
+  function buildDiscs(model, matched, dc, how) {
+    var kf = discKeyFn(model, dc);
+    var ia = colIdx(model, dc.artista), id = colIdx(model, dc.disco), ic = colIdx(model, dc.cd), ip = colIdx(model, dc.pista);
+    var ig = colIdx(model, dc.genero), iy = colIdx(model, dc.ano);
+    var ii = model.imgCol ? model.cols.indexOf(model.imgCol) : -1;
+    var hit = new Set(); matched.forEach(function (r) { hit.add(r); });
+    var map = {}, order = [];
+    model.rows.forEach(function (r) {
+      var k = kf(r), d = map[k];
+      if (!d) { d = map[k] = { key: k, artista: cellOf(r, ia), disco: cellOf(r, id), songs: [], hit: new Set(), cover: '', ano: '', generos: [], first: r.n, last: r.n }; order.push(d); }
+      d.songs.push(r);
+      if (hit.has(r)) d.hit.add(r);
+      if (!d.cover && ii >= 0) d.cover = cellOf(r, ii);
+      if (!d.ano) { var y = numOf(cellOf(r, iy)); if (y) d.ano = String(y); }
+      var g = cellOf(r, ig).trim(); if (g && d.generos.indexOf(g) < 0) d.generos.push(g);
+      if (r.n > d.last) d.last = r.n;
+    });
+    var out = order.filter(function (d) { return d.hit.size > 0; });
+    out.forEach(function (d) {
+      d.songs.sort(function (a, b) {
+        return (numOf(cellOf(a, ic)) || 1) - (numOf(cellOf(b, ic)) || 1) || numOf(cellOf(a, ip)) - numOf(cellOf(b, ip)) || a.n - b.n;
+      });
+    });
+    var cmp = function (x, y) { return (x.artista || '').toLowerCase().localeCompare((y.artista || '').toLowerCase()) || (x.disco || '').toLowerCase().localeCompare((y.disco || '').toLowerCase()); };
+    if (how === 'az') out.sort(cmp);
+    else if (how === 'za') out.sort(function (x, y) { return cmp(y, x); });
+    else if (how === 'new') out.sort(function (x, y) { return y.last - x.last; });
+    return out;
   }
 
   // ------------------------------------------------------------ colores
@@ -399,7 +456,8 @@
   var api = {
     SD: SD, ST: ST, readWorkbook: readWorkbook, parseCfg: parseCfg, buildSheetModel: buildSheetModel,
     rowKeys: rowKeys, optionList: optionList, filterRows: filterRows, sortRows: sortRows,
-    buildColorMaps: buildColorMaps, contrastFg: contrastFg, displayValue: displayValue, splitTags: splitTags, norm: norm, fmtFecha: fmtFecha
+    buildColorMaps: buildColorMaps, contrastFg: contrastFg, displayValue: displayValue, splitTags: splitTags, norm: norm, fmtFecha: fmtFecha,
+    discCfg: discCfg, colIdx: colIdx, discKeyFn: discKeyFn, buildDiscs: buildDiscs
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GMCore = api;
