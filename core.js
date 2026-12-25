@@ -282,6 +282,21 @@
     model.imgCol = cols.filter(function (c) { return c.rol === 'imagen'; })[0] || null;
     model.linkCol = cols.filter(function (c) { return c.rol === 'enlace'; })[0] || null;
     model.etqCol = cols.filter(function (c) { return c.rol === 'etiquetas'; })[0] || null;
+    // texto/etiquetas: unir variantes de mayusculas/espacios (p. ej. "New age" y "New Age") bajo la grafia mas frecuente
+    cols.forEach(function (col, ci) {
+      if (col.rol !== 'texto' && col.rol !== 'etiquetas' && col.rol !== 'corto') return;
+      var votes = {};
+      out.forEach(function (row) {
+        var parts = col.rol === 'etiquetas' ? splitTags(row.t[ci]) : [String(row.t[ci] || '').trim()];
+        parts.forEach(function (p) { if (!p) return; var k = p.toLowerCase(); (votes[k] = votes[k] || {})[p] = (votes[k][p] || 0) + 1; });
+      });
+      var canon = {};
+      Object.keys(votes).forEach(function (k) {
+        var best = null, bn = -1; Object.keys(votes[k]).forEach(function (v) { if (votes[k][v] > bn) { bn = votes[k][v]; best = v; } });
+        canon[k] = best;
+      });
+      col.canon = canon;
+    });
     var cnt = {};
     out.forEach(function (row) {
       row.s = norm(row.t.join(' '));
@@ -306,13 +321,15 @@
   function rowKeys(model, row, col) {
     var ci = model.cols.indexOf(col);
     var t = row.t[ci] || '';
-    if (col.rol === 'etiquetas') { var tags = splitTags(t); return tags.length ? tags : [ST]; }
+    var cn = col.canon;
+    if (col.rol === 'etiquetas') { var tags = splitTags(t); return tags.length ? tags.map(function (g) { return (cn && cn[g.toLowerCase()]) || g; }) : [ST]; }
     if (col.rol === 'mesany' || col.rol === 'fecha') { var m = /(\d{4})/.exec(t); return [m ? m[1] : SD]; }
     if (col.rol === 'lista' && col.tablaOk) {
       var x = t.trim().toLowerCase();
       return [x && col.itemSet[x] !== undefined ? col.itemSet[x] : SD];
     }
-    return [t.trim() === '' ? SD : t.trim()];
+    var tt = t.trim();
+    return [tt === '' ? SD : ((cn && cn[tt.toLowerCase()]) || tt)];
   }
   function optionList(model, col, groupFn) {
     var counts = {}, seen = {};
