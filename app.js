@@ -281,9 +281,9 @@
     if (!f || S.thumbs[f] !== undefined) return;
     S.thumbs[f] = {};
     var ck = 'thumbs:' + f, c = await kvGet(ck), fresh = false;
-    if (c && c.map) { S.thumbs[f] = c.map; fresh = (Date.now() - c.t) < 40 * 60000; render(true); }
+    if (c && c.map) { S.thumbs[f] = c.map; fresh = !S.forceThumbs && (Date.now() - c.t) < 40 * 60000; render(true); }
     if (fresh) return;
-    try { var map = await listThumbs(f); S.thumbs[f] = map; kvSet(ck, { t: Date.now(), map: map }); if (!c) render(true); else updateImgs(); } catch (e) { }
+    try { var map = await listThumbs(f); S.forceThumbs = false; S.thumbs[f] = map; kvSet(ck, { t: Date.now(), map: map }); if (!c) render(true); else updateImgs(); } catch (e) { }
   }
   async function loadLogo() {
     var sh = S.sheet;
@@ -587,6 +587,7 @@
     b.onclick = function () { if (!CFG.clientId || /PEGA/i.test(CFG.clientId)) { $('#lmsg').textContent = t('notConfigured'); return; } login(); };
   }
   async function doLoad(force) {
+    if (force) { S.thumbs = {}; S.forceThumbs = true; }
     try {
       $('#login').style.display = 'none'; $('#app').style.display = '';
       if (!CFG.colecciones.length || force) { try { await loadIndex(); } catch (e) { if (e.code === 'NEEDLOGIN' || !CFG.colecciones.length) throw e; } }
