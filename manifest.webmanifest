@@ -1,6 +1,6 @@
 {
-  "name": "Colecciones",
-  "short_name": "Colecciones",
+  "name": "Oci",
+  "short_name": "Oci",
   "description": "Consulta de colecciones de tus Excel en OneDrive (solo lectura)",
   "start_url": "./",
   "scope": "./",
