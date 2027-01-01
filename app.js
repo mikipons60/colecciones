@@ -34,6 +34,7 @@
       search: 'Buscar…', filters: 'Filtros', clear: 'Limpiar filtros', show: 'Ver {n} resultados', results: '{n} de {m}',
       sort: 'Ordenar', sortExcel: 'Orden del Excel', sortAZ: 'A–Z', sortZA: 'Z–A', sortNew: 'Últimos añadidos primero',
       dupOnly: 'Solo duplicados', refresh: 'Actualizar', updated: 'Actualizado', offline: 'Sin conexión: se muestran los últimos datos guardados',
+      various: 'Varios', discs: '{n} de {m} discos · {s} canciones', tracks: 'canciones', cdn: 'Disco {n}', noCover: 'Sin carátula',
       loading: 'Cargando…', theme: 'Tema', themeAuto: 'Automático', themeLight: 'Claro', themeDark: 'Oscuro', lang: 'Idioma', logout: 'Cerrar sesión',
       close: 'Cerrar', openLink: 'Abrir enlace', openFA: 'Abrir en Filmaffinity', noPoster: 'Sin cartel', dup: 'duplicado', empty: 'No hay resultados',
       sd: '(sin dato)', st: '(sin etiquetas)', errFile: 'No se pudo cargar el Excel', errIndex: 'No encuentro el archivo de colecciones en tu OneDrive: ', errNotFound: 'No encuentro este archivo en tu OneDrive: ', menu: 'Menú',
@@ -45,6 +46,7 @@
       search: 'Cerca…', filters: 'Filtres', clear: 'Neteja filtres', show: 'Veure {n} resultats', results: '{n} de {m}',
       sort: 'Ordena', sortExcel: "Ordre de l'Excel", sortAZ: 'A–Z', sortZA: 'Z–A', sortNew: 'Últims afegits primer',
       dupOnly: 'Només duplicats', refresh: 'Actualitza', updated: 'Actualitzat', offline: 'Sense connexió: es mostren les últimes dades desades',
+      various: 'Varis', discs: '{n} de {m} discos · {s} cançons', tracks: 'cançons', cdn: 'Disc {n}', noCover: 'Sense caràtula',
       loading: 'Carregant…', theme: 'Tema', themeAuto: 'Automàtic', themeLight: 'Clar', themeDark: 'Fosc', lang: 'Idioma', logout: 'Tanca la sessió',
       close: 'Tanca', openLink: 'Obre l\'enllaç', openFA: 'Obre a Filmaffinity', noPoster: 'Sense cartell', dup: 'duplicat', empty: 'No hi ha resultats',
       sd: '(sense dada)', st: '(sense etiquetes)', errFile: "No s'ha pogut carregar l'Excel", errIndex: "No trobo l'arxiu de col·leccions al teu OneDrive: ", errNotFound: "No trobo aquest arxiu al teu OneDrive: ", menu: 'Menú',
@@ -155,7 +157,7 @@
     return { buf: await r.arrayBuffer(), meta: m };
   }
   async function listThumbs(folder) {
-    var map = {}, url = G + '/me/drive/root:/' + encPath(folder) + ':/children?$top=200&$select=name,id&$expand=thumbnails';
+    var map = {}, url = G + '/me/drive/root:/' + encPath(folder) + ':/children?$top=200&$select=name,id&$expand=thumbnails($select=medium,large)';
     while (url) {
       var r = await gfetch(url);
       if (!r.ok) break;
@@ -278,7 +280,10 @@
     var f = imgFolder();
     if (!f || S.thumbs[f] !== undefined) return;
     S.thumbs[f] = {};
-    try { S.thumbs[f] = await listThumbs(f); render(true); } catch (e) { }
+    var ck = 'thumbs:' + f, c = await kvGet(ck), fresh = false;
+    if (c && c.map) { S.thumbs[f] = c.map; fresh = !S.forceThumbs && (Date.now() - c.t) < 40 * 60000; render(true); }
+    if (fresh) return;
+    try { var map = await listThumbs(f); S.forceThumbs = false; S.thumbs[f] = map; kvSet(ck, { t: Date.now(), map: map }); if (!c) render(true); else updateImgs(); } catch (e) { }
   }
   async function loadLogo() {
     var sh = S.sheet;
@@ -299,15 +304,18 @@
     if (color) { c.style.background = color; c.style.color = Core.contrastFg(color); c.style.borderColor = 'transparent'; }
     return c;
   }
-  function posterUrl(m, row, big) {
-    if (!m.imgCol) return null;
-    var f = imgFolder(); if (!f) return null;
-    var v = row.t[m.cols.indexOf(m.imgCol)] || '';
-    if (!v) return null;
+  function thumbUrl(v, big) {
+    var f = imgFolder(); if (!f || !v) return null;
     var name = v.split(/[\\/]/).pop().toLowerCase();
     var th = (S.thumbs[f] || {})[name];
     return th ? (big ? th.l : th.m) : null;
   }
+  function posterUrl(m, row, big) {
+    if (!m.imgCol) return null;
+    return thumbUrl(row.t[m.cols.indexOf(m.imgCol)] || '', big);
+  }
+  function discMode() { return !!(S.sheet && S.sheet.cfg && S.sheet.cfg.discos); }
+  function total() { return discMode() ? (S.discs || []).length : S.rows.length; }
 
   function renderTop() {
     var sh = S.sheet, key = S.col.id + '|' + (sh && sh.logo);
@@ -336,7 +344,8 @@
   function renderStatus() {
     var m = S.sheet && S.wb ? model() : null;
     var parts = [];
-    if (m) parts.push(t('results', { n: S.rows.length, m: m.rows.length }));
+    if (m && discMode()) parts.push(t('discs', { n: (S.discs || []).length, m: S.discAll || 0, s: S.rows.length }));
+    else if (m) parts.push(t('results', { n: S.rows.length, m: m.rows.length }));
     if (S.updated) parts.push(t('updated') + ' ' + new Date(S.updated).toLocaleString(lang === 'ca' ? 'ca-ES' : 'es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
     $('#status').textContent = parts.join(' · ');
     if (S.offline) showError(t('offline')); else if (!$('#banner').classList.contains('show') || !$('#banner').classList.contains('err')) { }
@@ -344,19 +353,37 @@
     var b = $('#fbadge'); b.textContent = n; b.style.display = n ? '' : 'none';
   }
 
+  var renderTok = 0;
+  function updateImgs() { render(true); }
   function render(keepScroll) {
     if (!S.wb || !S.sheet) return;
     var m = model(), colors = S.colors[S.sheet.name] || {};
     renderTop();
     S.rows = Core.sortRows(m, Core.filterRows(m, S), S.sort);
+    var dm = discMode();
+    if (dm) {
+      var dc = Core.discCfg(S.sheet.cfg);
+      S.discs = Core.buildDiscs(m, S.rows, dc, S.sort);
+      S.discAll = Core.buildDiscs(m, m.rows, dc, 'excel').length;
+    }
     renderStatus();
     var list = $('#list'), y = list.scrollTop;
     list.innerHTML = '';
     if (!S.rows.length) { list.appendChild(el('div', { class: 'empty', text: t('empty') })); return; }
     var frag = document.createDocumentFragment();
-    S.rows.forEach(function (row, i) { frag.appendChild(card(m, row, i, colors)); });
+    var items = dm ? S.discs : S.rows, tok = ++renderTok, FIRST = 40, CH = 120;
+    var mk = function (i) { return dm ? discCard(items[i], i) : card(m, items[i], i, colors); };
+    for (var i0 = 0; i0 < Math.min(FIRST, items.length); i0++) frag.appendChild(mk(i0));
     list.appendChild(frag);
     if (keepScroll) list.scrollTop = y;
+    var next = FIRST;
+    (function more() {
+      if (tok !== renderTok || next >= items.length) return;
+      var f2 = document.createDocumentFragment(), end = Math.min(next + CH, items.length);
+      for (; next < end; next++) f2.appendChild(mk(next));
+      list.appendChild(f2);
+      setTimeout(more, 0);
+    })();
   }
   function card(m, row, i, colors) {
     var ti = m.cols.indexOf(m.titleCol);
@@ -388,14 +415,66 @@
     return el('div', { class: 'card', onclick: function () { openDetail(i); } }, th ? [th, body] : [body]);
   }
 
+  function discMeta(d) {
+    var parts = [];
+    if (d.ano) parts.push(d.ano);
+    if (d.generos.length) parts.push(d.generos.slice(0, 2).join(', '));
+    parts.push(d.songs.length + ' ' + t('tracks'));
+    return parts.join(' · ');
+  }
+  function discArtist(d) { return d.multi ? t('various') : (d.artista || '—'); }
+  function discCard(d, i) {
+    var th = el('div', { class: 'thumb sq' });
+    var url = thumbUrl(d.cover, false);
+    if (url) th.appendChild(el('img', { src: url, loading: 'lazy', alt: '' }));
+    var body = el('div', { class: 'cbody' }, [
+      el('div', { class: 'ctitle', text: d.disco || '—' }),
+      el('div', { class: 'cartist', text: discArtist(d) }),
+      el('div', { class: 'cmeta', text: discMeta(d) })
+    ]);
+    return el('div', { class: 'card', onclick: function () { openDetail(i); } }, [th, body]);
+  }
+  function stars(n) { n = parseInt(n, 10) || 0; return n > 0 ? '★★★★★'.substring(0, Math.min(n, 5)) : ''; }
+  function fillDisc(box, d, m) {
+    var dc = Core.discCfg(S.sheet.cfg);
+    var ic = Core.colIdx(m, dc.cd), ip = Core.colIdx(m, dc.pista), idu = Core.colIdx(m, dc.duracion), iv = Core.colIdx(m, dc.valoracion);
+    var ti = m.cols.indexOf(m.titleCol), ie = m.etqCol ? m.cols.indexOf(m.etqCol) : -1;
+    var big = thumbUrl(d.cover, true);
+    var ph = el('div', { class: 'poster sq' });
+    if (big) ph.appendChild(el('img', { src: big, alt: '' })); else ph.appendChild(el('div', { class: 'noposter sqn', text: t('noCover') }));
+    box.appendChild(ph);
+    box.appendChild(el('h2', { class: 'dtitle', text: d.disco || '—' }));
+    box.appendChild(el('div', { class: 'dartist', text: discArtist(d) }));
+    box.appendChild(el('div', { class: 'cmeta dmeta', text: discMeta(d) }));
+    var cds = {}; d.songs.forEach(function (r) { cds[Core.colIdx(m, dc.cd) >= 0 ? (r.t[ic] || '1') : '1'] = 1; });
+    var multi = Object.keys(cds).length > 1, lastCd = null;
+    var wrap = el('div', { class: 'songs' });
+    var filtering = d.hit.size < d.songs.length;
+    d.songs.forEach(function (r) {
+      var cd = ic >= 0 ? (r.t[ic] || '1') : '1';
+      if (multi && cd !== lastCd) { wrap.appendChild(el('div', { class: 'lbl', text: t('cdn', { n: cd }) })); lastCd = cd; }
+      var star = iv >= 0 ? stars(r.t[iv]) : '';
+      var tg = ie >= 0 ? r.t[ie] : '';
+      var main = el('div', { class: 'smain' }, [
+        el('div', { class: 'stitle', text: r.t[ti] || '—' }),
+        (star || tg || d.multi) ? el('div', { class: 'ssub' }, [d.multi ? el('span', { text: (r.t[Core.colIdx(m, dc.artista)] || '') + (star || tg ? '  ' : '') }) : null, star ? el('span', { class: 'star', text: star }) : null, tg ? el('span', { text: (star ? '  ' : '') + Core.splitTags(tg).join(', ') }) : null]) : null
+      ]);
+      wrap.appendChild(el('div', { class: 'song' + (filtering && d.hit.has(r) ? ' hit' : '') }, [
+        el('div', { class: 'snum', text: ip >= 0 ? (r.t[ip] || '') : '' }), main, el('div', { class: 'sdur', text: idu >= 0 ? (r.t[idu] || '') : '' })
+      ]));
+    });
+    box.appendChild(wrap);
+  }
+
   // ------------------------------------------------------------------ ficha
   var detailIdx = -1;
   function openDetail(i) {
-    if (i < 0 || i >= S.rows.length) return;
+    if (i < 0 || i >= total()) return;
     detailIdx = i;
     var wasOpen = $('#detail').classList.contains('open');
     var m = model(), colors = S.colors[S.sheet.name] || {}, row = S.rows[i];
     var box = $('#dbody'); box.innerHTML = '';
+    if (discMode()) fillDisc(box, S.discs[i], m); else {
     var ti = m.cols.indexOf(m.titleCol);
     var big = posterUrl(m, row, true);
     if (m.imgCol) {
@@ -421,10 +500,11 @@
       box.appendChild(el('div', { class: 'lbl', text: col.nombre }));
       box.appendChild(val);
     });
+    }
     $('#detail').classList.add('open');
     box.scrollTop = 0;
-    $('#dcount').textContent = (i + 1) + ' / ' + S.rows.length;
-    $('#dprev').disabled = i === 0; $('#dnext').disabled = i === S.rows.length - 1;
+    $('#dcount').textContent = (i + 1) + ' / ' + total();
+    $('#dprev').disabled = i === 0; $('#dnext').disabled = i === total() - 1;
     if (!wasOpen) history.pushState({ d: 1 }, '');
   }
   function closeDetail(fromPop) {
@@ -440,7 +520,7 @@
     m.cols.filter(function (c) { return c.filtro; }).forEach(function (col) {
       box.appendChild(el('div', { class: 'lbl', text: col.nombre }));
       var wrap = el('div', { class: 'opts' });
-      Core.optionList(m, col).forEach(function (o) {
+      Core.optionList(m, col, discMode() ? Core.discKeyFn(m, Core.discCfg(S.sheet.cfg)) : null).forEach(function (o) {
         var on = S.sel[col.nombre] && S.sel[col.nombre].has(o.key);
         var c = (col.colores && colors[col.nombre]) ? colors[col.nombre][o.key] : null;
         var b = el('button', { class: 'opt' + (on ? ' on' : ''), onclick: function () {
@@ -459,8 +539,8 @@
     [['excel', 'sortExcel'], ['az', 'sortAZ'], ['za', 'sortZA'], ['new', 'sortNew']].forEach(function (p) { so.appendChild(el('option', { value: p[0], text: t(p[1]) })); });
     so.value = S.sort;
     box.appendChild(so);
-    box.appendChild(el('div', { class: 'lbl', text: '' }));
-    box.appendChild(dupb);
+    if (!discMode()) { box.appendChild(el('div', { class: 'lbl', text: '' }));
+    box.appendChild(dupb); }
     $('#fclear').textContent = t('clear');
     updateFCount();
     $('#filters').classList.add('open');
@@ -468,8 +548,9 @@
   }
   function updateFCount() {
     var m = model();
-    var n = Core.filterRows(m, S).length;
-    $('#fshow').textContent = t('show', { n: n });
+    var fr = Core.filterRows(m, S);
+    var n = discMode() ? Core.buildDiscs(m, fr, Core.discCfg(S.sheet.cfg), 'excel').length : fr.length;
+    $('#fshow').textContent = discMode() ? t('show', { n: n }).replace(/resultados|resultats/, t('discs').split(' ')[3]) : t('show', { n: n });
   }
   function closeFilters(fromPop) {
     $('#filters').classList.remove('open');
@@ -506,6 +587,7 @@
     b.onclick = function () { if (!CFG.clientId || /PEGA/i.test(CFG.clientId)) { $('#lmsg').textContent = t('notConfigured'); return; } login(); };
   }
   async function doLoad(force) {
+    if (force) { S.thumbs = {}; S.forceThumbs = true; }
     try {
       $('#login').style.display = 'none'; $('#app').style.display = '';
       if (!CFG.colecciones.length || force) { try { await loadIndex(); } catch (e) { if (e.code === 'NEEDLOGIN' || !CFG.colecciones.length) throw e; } }
